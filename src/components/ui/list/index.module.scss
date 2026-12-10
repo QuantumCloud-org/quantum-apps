@@ -1,0 +1,46 @@
+.group {
+  display: grid;
+  gap: 8px;
+}
+
+.title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+
+.items {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--card-foreground);
+
+  > :not(:first-child) {
+    border-block-start: 1px solid var(--border);
+  }
+}
+
+.row.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  inline-size: 100%;
+  min-block-size: var(--touch-target);
+  padding: 8px 16px;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.value {
+  color: var(--muted-foreground);
+  font-size: 14px;
+}
+
+.chevron {
+  flex: 0 0 16px;
+  block-size: 16px;
+  background: currentcolor;
+  mask: url('@/assets/chevron-right.svg') center / contain no-repeat;
+}

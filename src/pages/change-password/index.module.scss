@@ -1,0 +1,17 @@
+.card {
+  display: grid;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+.rules,
+.error {
+  font-size: 14px;
+}
+
+.rules {
+  color: var(--muted-foreground);
+}

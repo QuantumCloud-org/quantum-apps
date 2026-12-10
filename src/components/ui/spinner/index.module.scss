@@ -1,0 +1,28 @@
+.status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: var(--touch-target);
+  color: var(--muted-foreground);
+}
+
+.spinner {
+  inline-size: 16px;
+  block-size: 16px;
+  border: 2px solid var(--border);
+  border-block-start-color: currentcolor;
+  border-radius: 50%;
+  animation: spin 650ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}

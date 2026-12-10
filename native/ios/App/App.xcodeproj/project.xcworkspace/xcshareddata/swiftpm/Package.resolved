@@ -1,0 +1,24 @@
+{
+  "originHash" : "0e295f6d7c9d040c688bee647a0d2fb9d2f230ee7a9bdb084a5e243e96a090d3",
+  "pins" : [
+    {
+      "identity" : "ion-ios-camera",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/ionic-team/ion-ios-camera.git",
+      "state" : {
+        "revision" : "63eb9b4b9334fb2ca32e26b1afc66c576784eb6a",
+        "version" : "2.0.1"
+      }
+    },
+    {
+      "identity" : "ion-ios-geolocation",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/ionic-team/ion-ios-geolocation.git",
+      "state" : {
+        "revision" : "37e808a624268af58bbd5a804c92fee487449de8",
+        "version" : "3.0.0"
+      }
+    }
+  ],
+  "version" : 3
+}

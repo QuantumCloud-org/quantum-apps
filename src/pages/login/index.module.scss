@@ -1,0 +1,68 @@
+.card {
+  display: grid;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+.captcha {
+  display: block;
+  inline-size: 88px;
+  block-size: 32px;
+  overflow: hidden;
+
+  img {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: contain;
+  }
+}
+
+.remember {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-block-size: var(--touch-target);
+}
+
+.error {
+  margin-block-start: -8px;
+  color: var(--destructive);
+  font-size: 14px;
+}
+
+.switch[role='switch'] {
+  position: relative;
+  inline-size: 44px !important;
+  block-size: 24px !important;
+  border: 1px solid transparent !important;
+  cursor: pointer;
+
+  &[aria-checked='false'] {
+    background: var(--input) !important;
+  }
+
+  &::before {
+    position: absolute;
+    inset: -11px -1px;
+    content: '';
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  :global(.taro-switch__thumb) {
+    position: absolute;
+    inset: 1px auto auto 1px;
+    inline-size: 20px !important;
+    block-size: 20px !important;
+    border-radius: 50%;
+    background: var(--switch-thumb);
+    box-shadow: 0 1px 2px var(--switch-shadow);
+  }
+}

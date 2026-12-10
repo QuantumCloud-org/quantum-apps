@@ -1,0 +1,61 @@
+{
+  "extends": ["stylelint-config-standard-scss"],
+  "rules": {
+    "selector-class-pattern": [
+      "^[a-z][a-z0-9]*(-[a-z0-9]+)*(__[a-z0-9]+(-[a-z0-9]+)*)?(--[a-z0-9]+(-[a-z0-9]+)*)?$",
+      {
+        "message": "类名使用 BEM + kebab-case，如 block__element--modifier"
+      }
+    ],
+    "property-no-vendor-prefix": [
+      true,
+      {
+        "ignoreProperties": ["text-size-adjust"]
+      }
+    ],
+    "scss/dollar-variable-empty-line-before": null,
+    "color-no-hex": true,
+    "color-named": "never",
+    "declaration-property-value-disallowed-list": {
+      "/.*/": ["/(?<![\\w-])(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|device-cmyk)\\(/i"]
+    },
+    "value-keyword-case": [
+      "lower",
+      {
+        "ignoreKeywords": ["Roboto"]
+      }
+    ],
+    "scss/at-rule-no-unknown": [
+      true,
+      {
+        "ignoreAtRules": ["theme", "source"]
+      }
+    ],
+    "custom-property-pattern": "^([a-z][a-z0-9]*(-[a-z0-9]+)*|\\*)$",
+    "selector-type-no-unknown": [
+      true,
+      {
+        "ignoreTypes": ["page"]
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["src/app.scss"],
+      "rules": {
+        "at-rule-disallowed-list": ["use", "forward", "import"]
+      }
+    },
+    {
+      "files": ["src/**/*.module.scss"],
+      "rules": {
+        "selector-pseudo-class-no-unknown": [
+          true,
+          {
+            "ignorePseudoClasses": ["global"]
+          }
+        ]
+      }
+    }
+  ]
+}

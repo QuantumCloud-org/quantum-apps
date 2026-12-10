@@ -1,0 +1,52 @@
+.button.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: var(--touch-target);
+  max-inline-size: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: var(--radius);
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: normal;
+  cursor: pointer;
+  transition: opacity var(--press-duration) ease-out;
+
+  &::after {
+    border: 0;
+  }
+
+  &:active {
+    opacity: 0.8;
+  }
+
+  &[disabled] {
+    cursor: default;
+    opacity: 0.6;
+  }
+}
+
+.standard {
+  padding: 8px 16px;
+}
+
+.compact {
+  padding: 4px 8px;
+}
+
+.button.primary {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.button.secondary {
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+}
+
+.button.danger {
+  background: var(--destructive);
+  color: var(--destructive-foreground);
+}

@@ -1,0 +1,11 @@
+{
+  "explorer.fileNesting.enabled": true,
+  "explorer.fileNesting.expand": false,
+  "explorer.fileNesting.patterns": {
+    ".env": ".env.*",
+    "package.json": "package-lock.json, .npmrc",
+    "tsconfig.json": "tsconfig.*.json",
+    ".eslintrc.cjs": ".prettierrc.json, .prettierignore, stylelint.config.mjs, commitlint.config.mjs, .editorconfig",
+    "capacitor.config.ts": "babel.config.js"
+  }
+}

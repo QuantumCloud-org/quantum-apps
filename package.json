@@ -1,0 +1,135 @@
+{
+  "name": "quantum-apps",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Quantum 移动端基础框架：Taro + Capacitor，一套代码输出 H5 / Android / iOS，对接 quantum-backend",
+  "templateInfo": {
+    "name": "default",
+    "typescript": true,
+    "css": "Sass",
+    "framework": "React"
+  },
+  "scripts": {
+    "prepare": "husky",
+    "new": "taro new",
+    "dev:h5": "taro build --type h5 --watch --mode development",
+    "build:h5": "taro build --type h5 --mode production && node scripts/check-h5-build.mjs production",
+    "build:h5:test": "taro build --type h5 --mode test && node scripts/check-h5-build.mjs test",
+    "build:android": "npm run build:h5 && cap sync android && cd native/android && ./gradlew assembleDebug && cd ../.. && mkdir -p dist/android && cp native/android/app/build/outputs/apk/debug/*.apk dist/android/",
+    "build:android:test": "npm run build:h5:test && cap sync android && cd native/android && ./gradlew assembleDebug && cd ../.. && mkdir -p dist/android && cp native/android/app/build/outputs/apk/debug/*.apk dist/android/",
+    "build:ios": "npm run build:h5 && cap sync ios && xcodebuild -project native/ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -derivedDataPath native/ios/App/build CODE_SIGNING_ALLOWED=NO build && mkdir -p dist/ios && rm -rf dist/ios/App.app && cp -R native/ios/App/build/Build/Products/Debug-iphonesimulator/App.app dist/ios/",
+    "build:ios:test": "npm run build:h5:test && cap sync ios && xcodebuild -project native/ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -derivedDataPath native/ios/App/build CODE_SIGNING_ALLOWED=NO build && mkdir -p dist/ios && rm -rf dist/ios/App.app && cp -R native/ios/App/build/Build/Products/Debug-iphonesimulator/App.app dist/ios/",
+    "build:android:release": "npm run build:h5 && cap sync android && cd native/android && ./gradlew bundleRelease assembleRelease && cd ../.. && mkdir -p dist/android && cp native/android/app/build/outputs/bundle/release/*.aab native/android/app/build/outputs/apk/release/*.apk dist/android/",
+    "build:ios:release": "npm run build:h5 && cap sync ios && xcodebuild -project native/ios/App/App.xcodeproj -scheme App -configuration Release -destination generic/platform=iOS -archivePath dist/ios/App.xcarchive DEVELOPMENT_TEAM=$IOS_TEAM_ID -allowProvisioningUpdates archive",
+    "open:android": "cap open android",
+    "open:ios": "cap open ios",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.pure.json",
+    "test": "node --import tsx --test",
+    "lint": "eslint \"src/**/*.{ts,tsx}\" \"tests/**/*.{ts,tsx}\" \"config/**/*.ts\"",
+    "verify": "npm run typecheck && npm run lint && npm run lint:style && npm run lint:structure && npm run format:check && npm run test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint:style": "stylelint \"src/**/*.{css,scss}\"",
+    "lint:structure": "node scripts/check-structure.mjs"
+  },
+  "browserslist": [
+    "defaults and fully supports es6-module"
+  ],
+  "author": "",
+  "dependencies": {
+    "@babel/runtime": "^7.24.4",
+    "@capacitor/android": "9.1.1",
+    "@capacitor/app": "9.0.2",
+    "@capacitor/barcode-scanner": "4.0.1",
+    "@capacitor/camera": "9.0.0",
+    "@capacitor/clipboard": "9.0.2",
+    "@capacitor/core": "9.1.1",
+    "@capacitor/geolocation": "9.0.0",
+    "@capacitor/haptics": "9.0.0",
+    "@capacitor/ios": "9.1.1",
+    "@capacitor/local-notifications": "9.0.0",
+    "@capacitor/preferences": "9.0.2",
+    "@capacitor/share": "9.0.2",
+    "@capacitor/splash-screen": "9.0.2",
+    "@capacitor/status-bar": "9.0.2",
+    "@tarojs/components": "4.3.3",
+    "@tarojs/helper": "4.3.3",
+    "@tarojs/plugin-framework-react": "4.3.3",
+    "@tarojs/plugin-platform-h5": "4.3.3",
+    "@tarojs/react": "4.3.3",
+    "@tarojs/runtime": "4.3.3",
+    "@tarojs/shared": "4.3.3",
+    "@tarojs/taro": "4.3.3",
+    "class-variance-authority": "0.7.1",
+    "dayjs": "1.11.23",
+    "react": "^18.0.0",
+    "react-dom": "^18.0.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.24.4",
+    "@babel/preset-react": "^7.24.1",
+    "@capacitor/cli": "9.1.1",
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
+    "@tailwindcss/postcss": "4.3.5",
+    "@tarojs/cli": "4.3.3",
+    "@tarojs/plugin-generator": "4.3.3",
+    "@tarojs/vite-runner": "4.3.3",
+    "@types/react": "^18.0.0",
+    "@vitejs/plugin-react": "^4.3.0",
+    "babel-preset-taro": "4.3.3",
+    "eslint": "^8.57.0",
+    "eslint-config-prettier": "^9",
+    "eslint-config-taro": "4.3.3",
+    "eslint-import-resolver-typescript": "^4.4.6",
+    "eslint-plugin-react": "^7.34.1",
+    "eslint-plugin-react-hooks": "^4.4.0",
+    "husky": "^9.1.7",
+    "lint-staged": "17.7.0",
+    "postcss": "^8.5.6",
+    "prettier": "3.10.2",
+    "react-refresh": "^0.14.0",
+    "sass": "^1.75.0",
+    "stylelint": "^18.2.0",
+    "stylelint-config-standard-scss": "^18.0.0",
+    "tailwindcss": "4.3.5",
+    "terser": "^5.30.4",
+    "tsx": "4.23.15",
+    "typescript": "^5.4.5",
+    "vite": "^4.2.0",
+    "vite-plugin-compression2": "2.5.4"
+  },
+  "lint-staged": {
+    "*.{ts,tsx}": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "*.{scss,css}": [
+      "stylelint --fix",
+      "prettier --write"
+    ],
+    "*.{json,yml,yaml}": [
+      "prettier --write"
+    ]
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "allowScripts": {
+    "esbuild@0.21.5": true,
+    "esbuild@0.28.2": true,
+    "esbuild@0.18.20": true,
+    "@parcel/watcher@2.6.0": true,
+    "@swc/core@1.3.96": true,
+    "@tarojs/binding@4.3.3": true,
+    "@tarojs/cli@4.3.3": true,
+    "core-js": false,
+    "core-js-pure": false,
+    "fsevents": false
+  },
+  "overrides": {
+    "lodash-es": "4.18.1",
+    "swiper": "12.2.0"
+  }
+}

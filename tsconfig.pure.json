@@ -1,0 +1,11 @@
+{
+  // 纯 TS 边界：services / utils 不得引用 Taro、wx、DOM、Node 或定时器等平台 API
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2019"],
+    "types": [],
+    "noEmit": true,
+    "strict": true
+  },
+  "include": ["src/services", "src/utils"]
+}

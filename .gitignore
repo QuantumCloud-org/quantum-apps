@@ -1,0 +1,26 @@
+# 构建产出物：dist/{h5,wechat,alipay,jd,android,ios}
+dist/
+
+# 依赖与缓存
+node_modules/
+.temp/
+.rn_temp/
+.swc
+deploy_versions/
+*.tsbuildinfo
+
+# 本地覆盖配置（.env / .env.<mode> 提交；*.local 不提交）
+*.local
+
+# 系统 / 编辑器
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# 原生工程的构建产物由 native/android/.gitignore 与 native/ios/.gitignore 管理
+.ai_state/.runtime/
+
+# 浏览器实测工具的临时输出
+.playwright-mcp/

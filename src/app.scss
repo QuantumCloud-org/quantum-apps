@@ -1,0 +1,30 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body,
+page {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font: 16px / 1.5 var(--font-system);
+  text-size-adjust: 100%;
+}
+
+:where(button, input):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+:root,
+page {
+  --touch-target: 44px;
+  --spacing-unit: 4px;
+}
+
+.taro-app-wrap.taro-app-wrap {
+  font: inherit;
+  background: var(--background);
+}
