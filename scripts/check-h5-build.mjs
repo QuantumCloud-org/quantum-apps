@@ -11,8 +11,11 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { gzipSync } from 'node:zlib'
 import h5Budget from '../config/h5-budget.json' with { type: 'json' }
+import { H5_CHUNK_MANIFEST, startupFiles, startupScripts } from '../config/h5-startup.mjs'
 
 const { startupJsBudget: budget } = h5Budget
+const requestLimit = 5
+const minChunkBytes = 1024
 
 const mode = process.argv[2]
 if (!mode) throw new Error('用法：node scripts/check-h5-build.mjs <development|test|production>')
@@ -38,6 +41,7 @@ for (const part of policy.split(';')) {
   else directives[name.toLowerCase()] = values
 }
 const scriptSrc = directives['script-src'] ?? []
+if (!scriptSrc.includes("'self'")) problems.push("script-src 必须允许 'self'")
 for (const bad of ["'unsafe-inline'", "'unsafe-eval'"]) {
   if (scriptSrc.includes(bad)) problems.push(`script-src 不允许 ${bad}`)
 }
@@ -54,31 +58,22 @@ if (connect.join(' ') !== expectedConnect)
   problems.push(`connect-src 应为 ${expectedConnect}，实际：${connect.join(' ')}`)
 
 const publicPath = process.env.H5_PUBLIC_PATH ?? '/'
-const origin = 'https://build.invalid'
-const scripts = new Set()
-for (const [tag, name] of html.matchAll(/<(script|link)\b[^>]*>/gi)) {
-  const attrs = Object.fromEntries(
-    [...tag.matchAll(/\s+([\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g)].map(([, key, quoted, single, bare]) => [
-      key.toLowerCase(),
-      quoted ?? single ?? bare
-    ])
-  )
-  const rel = attrs.rel?.toLowerCase()
-  const preloadsScript = rel === 'modulepreload' || (rel === 'preload' && attrs.as?.toLowerCase() === 'script')
-  const src = name.toLowerCase() === 'script' ? attrs.src : preloadsScript && attrs.href
-  if (!src) continue
-  const url = new URL(src, origin + publicPath)
-  if (url.origin !== origin || !url.pathname.startsWith(publicPath)) {
-    problems.push(`首屏脚本无法计入本地预算：${src}`)
-    continue
+const tags = startupScripts(html, publicPath)
+for (const src of tags.invalid) problems.push(`首屏脚本无法计入本地预算：${src}`)
+for (const file of [H5_CHUNK_MANIFEST, 'capacitor-chunks.json']) {
+  for (const suffix of ['', '.gz', '.br']) {
+    if (fs.existsSync(path.join('dist/h5', file + suffix))) problems.push(`部署目录含构建清单：${file + suffix}`)
   }
-  scripts.add(url.pathname.slice(publicPath.length))
 }
-if (!scripts.size) problems.push('index.html 未引用首屏脚本')
-// Rollup 的模块清单在压缩后仍能定位被混入 vendors 或 common 的插件。
-const { homeChunk, chunks } = JSON.parse(fs.readFileSync('dist/h5/capacitor-chunks.json', 'utf8'))
-const initialChunks = new Set([...scripts, homeChunk])
+const { entries, pages, chunks } = JSON.parse(fs.readFileSync(path.join('dist', H5_CHUNK_MANIFEST), 'utf8'))
+if (!entries.length) problems.push('构建清单缺少入口脚本')
+if (!pages.length) problems.push('构建清单缺少首屏页面')
+for (const file of entries) {
+  if (!tags.entries.has(file)) problems.push(`index.html 缺少入口脚本：${file}`)
+}
+const initialChunks = startupFiles([...entries, ...pages, ...tags.entries, ...tags.preloads, ...tags.other], chunks)
 for (const file of initialChunks) {
+  if (!tags.entries.has(file) && !tags.preloads.has(file)) problems.push(`index.html 缺少首屏 JS 请求：${file}`)
   const chunk = chunks[file]
   if (!chunk) {
     problems.push(`构建清单缺少首屏脚本：${file}`)
@@ -87,7 +82,9 @@ for (const file of initialChunks) {
   if (chunk.pluginPackages.length) {
     problems.push(`首屏脚本含 Capacitor 插件或其依赖：${file} (${chunk.pluginPackages.join(', ')})`)
   }
-  for (const imported of chunk.imports) initialChunks.add(imported)
+  if (chunk.deferredPackages.length) {
+    problems.push(`首屏脚本含按需依赖：${file} (${chunk.deferredPackages.join(', ')})`)
+  }
 }
 const sizes = [...initialChunks]
   .filter((file) => chunks[file])
@@ -96,13 +93,18 @@ const sizes = [...initialChunks]
     bytes: gzipSync(fs.readFileSync(path.join('dist/h5', file)), { level: 9 }).length
   }))
 const total = sizes.reduce((sum, { bytes }) => sum + bytes, 0)
-if (total > budget) {
-  const breakdown = sizes.map(({ file, bytes }) => `${file}: ${bytes} B`).join('\n    ')
-  problems.push(`首屏 JS gzip -9 ${total} B > ${budget} B\n    ${breakdown}`)
+
+const breakdown = sizes.map(({ file, bytes }) => `${file}: ${bytes} B`).join('\n    ')
+if (initialChunks.size > requestLimit) problems.push(`首屏 JS 请求 ${initialChunks.size} > ${requestLimit}`)
+for (const { file, bytes } of sizes) {
+  if (bytes < minChunkBytes) problems.push(`${file}: 首屏 JS gzip -9 ${bytes} B < ${minChunkBytes} B`)
 }
+if (total > budget) problems.push(`首屏 JS gzip -9 ${total} B > ${budget} B\n    ${breakdown}`)
 
 if (problems.length > 0) {
   console.error(`H5 构建产物检查失败：\n${problems.map((p) => `  - ${p}`).join('\n')}`)
   process.exit(1)
 }
-console.log(`H5 构建产物检查通过（CSP，connect-src ${expectedConnect}；首屏 JS gzip -9 ${total} / ${budget} B）`)
+console.log(
+  `H5 构建产物检查通过（CSP，connect-src ${expectedConnect}；首屏 JS gzip -9 ${total} / ${budget} B）\n    ${breakdown}`
+)

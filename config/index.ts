@@ -19,6 +19,7 @@ import { compression } from 'vite-plugin-compression2'
 import { z } from 'zod'
 import { PAGES } from '../src/config/routes'
 import { startupJsBudget } from './h5-budget.json'
+import { H5_CHUNK_MANIFEST, startupFiles, startupScripts } from './h5-startup.mjs'
 
 const APP_MODES = ['development', 'test', 'production'] as const
 
@@ -260,14 +261,6 @@ type StartupChunk = {
   deferredPackages: readonly string[]
 }
 
-function startupFiles(entries: readonly string[], chunks: Record<string, StartupChunk>) {
-  const files = new Set(entries)
-  for (const file of files) {
-    for (const dependency of chunks[file].imports) files.add(dependency)
-  }
-  return files
-}
-
 export function h5StartupViolations(
   entries: readonly string[],
   chunks: Record<string, StartupChunk>,
@@ -279,7 +272,7 @@ export function h5StartupViolations(
     if (pluginPackages.length) failures.push(`${file}: 首屏包含 Capacitor 插件：${pluginPackages.join(', ')}`)
     if (deferredPackages.length) failures.push(`${file}: 首屏包含按需依赖：${deferredPackages.join(', ')}`)
     for (const page of chunks[file].pages) {
-      if (page !== PAGES.home.path) failures.push(`${file}: 首屏包含非入口页面 ${page}`)
+      if (page !== PAGES.home.path && page !== PAGES.login.path) failures.push(`${file}: 首屏包含非入口页面 ${page}`)
     }
   }
   for (const asset of assets) {
@@ -288,13 +281,18 @@ export function h5StartupViolations(
   return failures
 }
 
-// Vite sees every export of Taro's compatibility entry when traversing the app graph.
-function deferredControl(id: string): string | undefined {
-  return /\/@tarojs\/components-react\/dist\/components\/(input|switch|image|scroll-view)\//.exec(id)?.[1]
+function taroComponentChunk(id: string): string | undefined {
+  const control = /\/@tarojs\/components-react\/dist\/components\/(input|switch|image|scroll-view)\//.exec(id)?.[1]
+  if (control) return control === 'scroll-view' ? 'taro-scroll-view' : 'startup'
 }
 
-const taroSystemFonts: PostCssPlugin = {
-  postcssPlugin: 'quantum:taro-system-fonts',
+const taroStyles: PostCssPlugin = {
+  postcssPlugin: 'quantum:taro-styles',
+  Rule(rule) {
+    if (rule.selector === 'button&' && rule.source?.input.file?.endsWith('/swiper/swiper-bundle.css')) {
+      rule.selector = '&:is(button)'
+    }
+  },
   AtRule: {
     'font-face'(rule) {
       if (rule.source?.input.file?.endsWith('/@tarojs/components/dist/taro-components/taro-components.css'))
@@ -303,8 +301,8 @@ const taroSystemFonts: PostCssPlugin = {
   }
 }
 
-function staticEntryModules(ids: Iterable<string>, getInfo: GetModuleInfo) {
-  const idsInGraph = new Set([...ids].filter((id) => getInfo(id)?.isEntry))
+function staticModules(entries: Iterable<string>, getInfo: GetModuleInfo) {
+  const idsInGraph = new Set(entries)
   for (const id of idsInGraph) {
     for (const dependency of getInfo(id)?.importedIds ?? []) idsInGraph.add(dependency)
   }
@@ -337,72 +335,97 @@ function assetViolations(bundle: OutputBundle): string[] {
   })
 }
 
-function capacitorChunks(): Plugin {
+function h5Chunks(publicPath: string): Plugin {
   const owners = capacitorPackages()
   const packageName = (id: string) => /^((?:@[^/]+\/)?[^/]+)\//.exec(id.split('/node_modules/').pop() ?? '')?.[1]
   const source = path.resolve(__dirname, '../src')
-  const homeEntry = path.join(source, `${PAGES.home.path}.tsx`)
   const pagePaths = Object.values(PAGES).map(({ path: page }) => page)
+  const homeEntry = path.join(source, `${PAGES.home.path}.tsx`)
+  const loginEntry = path.join(source, `${PAGES.login.path}.tsx`)
   const pageModule = (id: string) =>
     pagePaths.find((page) => id.startsWith(path.join(source, path.dirname(page)) + path.sep))
 
-  let homeChunk: string
-  let chunks: Record<string, StartupChunk>
+  let manifest: string
   return {
-    name: 'quantum:capacitor-chunks',
+    name: 'quantum:h5-chunks',
     apply: 'build',
     outputOptions(options) {
       let startup: Set<string> | undefined
       options.manualChunks = (id, { getModuleInfo, getModuleIds }) => {
-        const control = deferredControl(id)
-        if (control) return `taro-${control}`
         const plugin = owners.get(packageName(id) ?? '')
         if (plugin) return getModuleInfo(id)?.isIncluded ? `capacitor-${plugin.split('/').pop()}` : undefined
-        // Group the app runtime and leave route assets with the routes that use them.
-        startup ??= staticEntryModules(getModuleIds(), getModuleInfo)
-        if (startup.has(id) && !pageModule(id)) return 'startup'
+        const component = taroComponentChunk(id)
+        if (component) return component
+        if (id === homeEntry) return 'startup'
+        if (pageModule(id)) return
+        startup ??= staticModules(
+          [homeEntry, loginEntry, ...[...getModuleIds()].filter((file) => getModuleInfo(file)?.isEntry)],
+          getModuleInfo
+        )
+        if (startup.has(id)) return 'startup'
       }
       return options
     },
-    generateBundle(_, bundle) {
-      const scripts = Object.values(bundle).filter((file) => file.type === 'chunk')
-      const home = scripts.find(({ facadeModuleId }) => facadeModuleId === homeEntry)
-      if (!home) throw new Error('构建产物缺少首页入口')
-      homeChunk = home.fileName
-      chunks = Object.fromEntries(
-        scripts.map((chunk) => {
-          const modules = Object.entries(chunk.modules)
-            .filter(([, module]) => module.renderedLength)
-            .map(([id]) => id)
-          const packages = new Set(modules.map((id) => packageName(id) ?? ''))
-          const pluginPackages = new Set([...packages].flatMap((name) => owners.get(name) ?? []))
-          const pages = new Set(modules.flatMap((id) => pageModule(id) ?? []))
-          return [
-            chunk.fileName,
-            {
-              imports: chunk.imports.filter((id) => id in bundle),
-              pluginPackages: [...pluginPackages],
-              deferredPackages: [...packages].filter((name) => STARTUP_EXCLUDED_PACKAGES.has(name)),
-              pages: [...pages]
-            }
-          ]
+    generateBundle: {
+      order: 'post',
+      handler(_, bundle) {
+        const scripts = Object.values(bundle).filter((file) => file.type === 'chunk')
+        const pages = [homeEntry, loginEntry].map((entry) => {
+          const page =
+            scripts.find(({ facadeModuleId }) => facadeModuleId === entry) ??
+            scripts.find(({ modules }) => modules[entry]?.renderedLength)
+          if (!page) this.error(`构建产物缺少页面入口 ${entry}`)
+          return page.fileName
         })
-      )
-      this.emitFile({
-        type: 'asset',
-        fileName: 'capacitor-chunks.json',
-        source: JSON.stringify({ homeChunk, chunks })
-      })
+        const chunks: Record<string, StartupChunk> = Object.fromEntries(
+          scripts.map((chunk) => {
+            const modules = Object.entries(chunk.modules)
+              .filter(([, module]) => module.renderedLength)
+              .map(([id]) => id)
+            const packages = new Set(modules.map((id) => packageName(id) ?? ''))
+            return [
+              chunk.fileName,
+              {
+                imports: chunk.imports.filter((id) => id in bundle),
+                pluginPackages: [...new Set([...packages].flatMap((name) => owners.get(name) ?? []))],
+                deferredPackages: [...packages].filter((name) => STARTUP_EXCLUDED_PACKAGES.has(name)),
+                pages: [...new Set(modules.flatMap((id) => pageModule(id) ?? []))]
+              }
+            ]
+          })
+        )
+        const entries = scripts.filter(({ isEntry }) => isEntry).map(({ fileName }) => fileName)
+        const startupEntries = [...entries, ...pages]
+        const startup = startupFiles(startupEntries, chunks)
+        const failures = h5StartupViolations(startupEntries, chunks, Object.keys(bundle)).concat(
+          assetViolations(bundle)
+        )
+        const { jsBytes, cssBytes, css } = measureStartup(startup, scripts, bundle)
+        if (jsBytes > startupJsBudget) failures.push(`首屏 JS gzip -9 ${jsBytes} B > ${startupJsBudget} B`)
+        if (cssBytes > STARTUP_CSS_BUDGET) failures.push(`首屏 CSS gzip -9 ${cssBytes} B > ${STARTUP_CSS_BUDGET} B`)
+        if (failures.length) this.error(failures.join('\n'))
+        this.info(`首屏 JS gzip -9 ${jsBytes} B，CSS gzip -9 ${cssBytes} B（${css.join(', ')}）`)
+
+        const index = bundle['index.html']
+        if (index?.type !== 'asset') this.error('构建产物缺少 index.html')
+        const html = String(index.source)
+        const tags = startupScripts(html, publicPath)
+        const preloads = [...startup]
+          .filter((file) => !tags.entries.has(file) && !tags.preloads.has(file))
+          .map((file) => `    <link rel="modulepreload" crossorigin href="${escapeHtml(publicPath + file)}">`)
+        for (const file of css) {
+          const href = escapeHtml(publicPath + file)
+          if (!html.includes(`rel="stylesheet" href="${href}"`)) {
+            preloads.push(`    <link rel="preload" as="style" href="${href}">`)
+          }
+        }
+        index.source = html.replace(/^[ \t]*<\/head>/m, `${preloads.join('\n')}\n  </head>`)
+        manifest = JSON.stringify({ entries, pages, chunks })
+      }
     },
-    writeBundle(_, bundle) {
-      const scripts = Object.values(bundle).filter((file) => file.type === 'chunk')
-      const entries = [homeChunk, ...scripts.filter(({ isEntry }) => isEntry).map(({ fileName }) => fileName)]
-      const failures = h5StartupViolations(entries, chunks, Object.keys(bundle)).concat(assetViolations(bundle))
-      const { jsBytes, cssBytes, css } = measureStartup(startupFiles(entries, chunks), scripts, bundle)
-      if (jsBytes > startupJsBudget) failures.push(`首屏 JS gzip -9 ${jsBytes} B > ${startupJsBudget} B`)
-      if (cssBytes > STARTUP_CSS_BUDGET) failures.push(`首屏 CSS gzip -9 ${cssBytes} B > ${STARTUP_CSS_BUDGET} B`)
-      if (failures.length) this.error(failures.join('\n'))
-      this.info(`首屏 JS gzip -9 ${jsBytes} B，CSS gzip -9 ${cssBytes} B（${css.join(', ')}）`)
+    writeBundle({ dir }) {
+      if (!dir) this.error('H5 构建缺少输出目录')
+      fs.writeFileSync(path.join(dir, '..', H5_CHUNK_MANIFEST), manifest)
     }
   }
 }
@@ -414,10 +437,10 @@ export default defineConfig<'vite'>(async (_merge, { mode }) => {
     // H5 relies on WebCrypto, so the bundle can keep native async/await.
     { name: 'quantum:h5-target', config: () => ({ build: { target: 'es2017' } }) },
     // Taro 的 postcss 选项按包名 resolve，解析不到只声明 exports 的 @tailwindcss/postcss，改由 Vite 合并注入。
-    { name: 'quantum:tailwind', config: () => ({ css: { postcss: { plugins: [tailwindcss(), taroSystemFonts] } } }) },
+    { name: 'quantum:tailwind', config: () => ({ css: { postcss: { plugins: [tailwindcss(), taroStyles] } } }) },
     htmlTitle(appEnv.app.name),
     contentSecurityPolicy(appEnv.api.baseUrl),
-    capacitorChunks()
+    h5Chunks(build.publicPath)
   ]
   // H5 / App 产物预生成 .gz 与 .br，由 nginx gzip_static / brotli_static 直接返回
   if (isProd)
