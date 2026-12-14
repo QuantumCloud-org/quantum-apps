@@ -13,9 +13,7 @@ import { gzipSync } from 'node:zlib'
 import h5Budget from '../config/h5-budget.json' with { type: 'json' }
 import { H5_CHUNK_MANIFEST, startupFiles, startupScripts } from '../config/h5-startup.mjs'
 
-const { startupJsBudget: budget } = h5Budget
-const requestLimit = 5
-const minChunkBytes = 1024
+const { startupJsBudget: budget, startupJsRequestLimit: requestLimit, startupMinChunkBytes: minChunkBytes } = h5Budget
 
 const mode = process.argv[2]
 if (!mode) throw new Error('用法：node scripts/check-h5-build.mjs <development|test|production>')

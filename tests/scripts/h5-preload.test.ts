@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import test, { type TestContext } from 'node:test'
+import h5Budget from '../../config/h5-budget.json'
 
 const checker = resolve('scripts/check-h5-build.mjs')
 const app = '<script type="module" src="/h5/app.js"></script>'
@@ -82,7 +83,7 @@ test('AC2 构建检查拒绝随部署的原始或压缩清单', (t) => {
   }
 })
 
-test('AC2 构建检查拒绝第六个请求、gzip 小于 1 KiB 的 chunk 和 gzip 总量超标', (t) => {
+test('AC2 构建检查拒绝第六个请求、gzip 小于 1 KiB 的 chunk', (t) => {
   const loginPreloads = ['login.js', 'shared.js', 'nested.js'].map(preload).join('')
   const tooMany = check(t, app + loginPreloads + preload('extra.js') + preload('another.js'), {
     'extra.js': 1200,
@@ -93,7 +94,12 @@ test('AC2 构建检查拒绝第六个请求、gzip 小于 1 KiB 的 chunk 和 gz
   const tiny = check(t, app + loginPreloads, { 'nested.js': 10 })
   assert.equal(tiny.status, 1, tiny.stderr)
   assert.match(tiny.stderr, /nested\.js: 首屏 JS gzip -9 \d+ B < 1024 B/)
-  const tooLarge = check(t, app + loginPreloads, { 'app.js': 135_000 })
+})
+
+test('AC4 首屏 JS 预算低于基线，构建检查拒绝超预算', (t) => {
+  assert.ok(h5Budget.startupJsBudget < 131_311)
+  const loginPreloads = ['login.js', 'shared.js', 'nested.js'].map(preload).join('')
+  const tooLarge = check(t, app + loginPreloads, { 'app.js': h5Budget.startupJsBudget })
   assert.equal(tooLarge.status, 1, tooLarge.stderr)
-  assert.match(tooLarge.stderr, /首屏 JS gzip -9 \d+ B > 133258 B/)
+  assert.match(tooLarge.stderr, new RegExp(`首屏 JS gzip -9 \\d+ B > ${h5Budget.startupJsBudget} B`))
 })

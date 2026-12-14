@@ -1,3 +1,6 @@
 {
-  "startupJsBudget": 133258
+  "startupJsBudget": 102400,
+  "startupCssBudget": 5700,
+  "startupJsRequestLimit": 5,
+  "startupMinChunkBytes": 1024
 }

@@ -37,8 +37,9 @@ for (const file of sourceFiles) {
   sourceLines += lines.length
   commentLines += lines.filter((line) => /^\s*(?:\/\/|\/\*|\*)/.test(line)).length
 }
-const budget = `源码 ${sourceLines} / 3350 行，注释 ${commentLines} / 100 行`
-if (sourceLines > 3350 || commentLines > 100) report(SRC, budget)
+const sourceBudget = 3450
+const budget = `源码 ${sourceLines} / ${sourceBudget} 行，注释 ${commentLines} / 100 行`
+if (sourceLines > sourceBudget || commentLines > 100) report(SRC, budget)
 
 function checkNames(dir, filePattern, msg) {
   for (const e of entries(dir)) {

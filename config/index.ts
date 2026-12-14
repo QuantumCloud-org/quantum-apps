@@ -18,7 +18,7 @@ import type { Plugin } from 'vite'
 import { compression } from 'vite-plugin-compression2'
 import { z } from 'zod'
 import { PAGES } from '../src/config/routes'
-import { startupJsBudget } from './h5-budget.json'
+import { startupCssBudget, startupJsBudget } from './h5-budget.json'
 import { escapeHtml, H5_CHUNK_MANIFEST, startupFiles, startupScripts } from './h5-startup.mjs'
 import { h5StaticShell } from './h5-static-shell'
 
@@ -27,7 +27,6 @@ const APP_MODES = ['development', 'test', 'production'] as const
 /** 小于该体积的静态资源不做预压缩 */
 const COMPRESS_THRESHOLD_BYTES = 1024
 const CSS_MODULES = { enable: true, config: { namingPattern: 'module', generateScopedName: '[local]-[hash:base64:5]' } }
-const STARTUP_CSS_BUDGET = 8_834
 const STARTUP_EXCLUDED_PACKAGES = new Set(['zod', 'whatwg-fetch', 'abortcontroller-polyfill', 'jsonp-retry'])
 
 const PROJECT_NAME: string = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../package.json'), 'utf8')).name
@@ -400,7 +399,7 @@ function h5Chunks(publicPath: string): Plugin {
         )
         const { jsBytes, cssBytes, css } = measureStartup(startup, scripts, bundle)
         if (jsBytes > startupJsBudget) failures.push(`首屏 JS gzip -9 ${jsBytes} B > ${startupJsBudget} B`)
-        if (cssBytes > STARTUP_CSS_BUDGET) failures.push(`首屏 CSS gzip -9 ${cssBytes} B > ${STARTUP_CSS_BUDGET} B`)
+        if (cssBytes > startupCssBudget) failures.push(`首屏 CSS gzip -9 ${cssBytes} B > ${startupCssBudget} B`)
         if (failures.length) this.error(failures.join('\n'))
         this.info(`首屏 JS gzip -9 ${jsBytes} B，CSS gzip -9 ${cssBytes} B（${css.join(', ')}）`)
 
