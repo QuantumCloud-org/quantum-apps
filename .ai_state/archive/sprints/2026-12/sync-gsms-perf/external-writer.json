@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "external": true,
+  "status": "collected",
+  "sprint": "sync-gsms-perf",
+  "tool": "codex",
+  "family": "openai",
+  "model": "",
+  "base_commit": "55b241b8d6296564f0941a15207a6a919a1d964b",
+  "branch": "writer/sync-gsms-perf-codex",
+  "worktree": "/Users/mi_manchi/workspace/quantum/quantum-apps-wt/sync-gsms-perf-codex",
+  "target": "/Users/mi_manchi/workspace/quantum/quantum-apps",
+  "target_ref": "refs/heads/main",
+  "parallel_writers_before": 1,
+  "dispatched_at": "2026-12-14T04:32:06.182Z",
+  "merge": "ff",
+  "commits": [
+    "40a99d9af74b84f8748442f882c71438403bc1aa",
+    "e44c186456886d4bf6be07f5b9156016437287da",
+    "fa820e980411531c5014a21b56207859eafd70f7",
+    "a337ea2f2a3f824c66a0ac33903c117302a15f48"
+  ],
+  "head": "a337ea2f2a3f824c66a0ac33903c117302a15f48",
+  "collected_at": "2026-12-14T04:49:41.748Z",
+  "worktree_removed": true
+}

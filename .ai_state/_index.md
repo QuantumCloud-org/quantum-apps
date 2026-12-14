@@ -6,7 +6,7 @@ stage: ""
 sprint: ""
 roadmap: ""
 next_action: ""
-route: []
+route: ["2026-12-14 shipped sync-gsms-perf","2026-12-14 Refactor sync-gsms-perf"]
 parallel_writers: 1
 exemptions: []
 flags: {}

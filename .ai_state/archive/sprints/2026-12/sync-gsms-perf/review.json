@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "run": "1fc110e5-dcd2-458a-8795-2413b5f8a856",
+  "scope": "implementation",
+  "base_commit": "55b241b",
+  "tree_sha": "9eab1f59a7b41f56a9ef12020b1bfbe342187804",
+  "ignore": [],
+  "packet_sha": "969b5c044995619af04619e7bf6a4a204ea2181f6813a61ebc958d739d31a756",
+  "ac_sha": "90f39b6dd475b8a384b448b3b5744b0949cea627301a4f2c5f26d1f0f8226b11",
+  "output_sha": "3d3e36b02afdf30eb6d746a745479ebbd533b191195cba3a941ce2b5816f3b50",
+  "verdict": "PASS",
+  "findings": [
+    {
+      "sev": "P3",
+      "loc": "config/h5-static-shell.ts:93",
+      "text": "内联首帧样式把全局规则整份再输出一遍，原生 WebView 也加载，值相同不出错，只是多了 HTML 字节；可只输出首帧用到的变量和 #login-static-shell 下的规则。",
+      "tag": "other"
+    },
+    {
+      "sev": "P3",
+      "loc": "src/services/e2e-session.ts:52",
+      "text": "e2e-schemas chunk 加载失败报「加密响应无效」，而 auth 同样情况报 network 错误（auth.ts:79），两处口径不一致。",
+      "tag": "other"
+    },
+    {
+      "sev": "P3",
+      "loc": "scripts/check-structure.mjs:517",
+      "text": "源码行数上限从 3350 放宽到 3450，design 未写明。",
+      "tag": "guard-scope"
+    }
+  ],
+  "reviewer": {
+    "platform": null,
+    "agent_id": null,
+    "family": "anthropic"
+  },
+  "accepted_at": "2026-12-14T04:57:45.247Z"
+}
