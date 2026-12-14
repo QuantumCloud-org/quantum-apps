@@ -15,6 +15,10 @@ const nativeStore: KeyValueStore = {
  * H5：直接用 localStorage，拿到的是原始字符串。
  * 不用 Taro storage：它会自己包一层 JSON，原始数据损坏时只返回空串，上层分不清「不存在」和「已损坏」
  */
-const webStore: KeyValueStore = fromSyncStorage(window.localStorage)
+const webStore = fromSyncStorage({
+  getItem: (key) => window.localStorage.getItem(key),
+  setItem: (key, value) => window.localStorage.setItem(key, value),
+  removeItem: (key) => window.localStorage.removeItem(key)
+})
 
 export const keyValueStore: KeyValueStore = device.isNative ? nativeStore : webStore

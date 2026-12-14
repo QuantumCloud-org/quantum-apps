@@ -5,6 +5,7 @@ import type * as AuthSchemas from './auth-schemas'
 import { DEVICE_HEADER } from './device-id'
 import { responseBusinessCode, type HttpClient, type Middleware, type Next } from './http-client'
 import type { HttpRequest, HttpResponse, KeyValueStore, Wait } from './ports'
+import { SESSION_MARKER } from './session-marker'
 
 const CAPTCHA = '/auth/captcha'
 const LOGIN = '/auth/login'
@@ -12,7 +13,6 @@ const REFRESH = '/auth/refresh'
 const INFO = '/auth/info'
 const LOGOUT = '/auth/logout'
 const CHANGE_PASSWORD = '/system/user/profile/password'
-const SESSION_MARKER = 'auth.has-session'
 const PUBLIC_PATHS = new Set(['/crypto/handshake', '/crypto/server-key', CAPTCHA, LOGIN, REFRESH])
 const REFRESH_CONFLICT_DELAY_MS = 150
 const PASSWORD_CHANGE_REQUIRED = 40301

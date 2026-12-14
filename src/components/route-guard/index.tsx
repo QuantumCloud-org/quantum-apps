@@ -1,15 +1,32 @@
-import type { ComponentType } from 'react'
+import { useLayoutEffect, type ComponentType } from 'react'
+import { releaseLoginShell } from '@/config/login-shell'
 import type { PageKey } from '@/config/routes'
 import { useRouteGuard } from '@/hooks/use-route-guard'
 import { navigation } from '@/platform'
+import { ErrorBoundary } from '../error-boundary'
 import { Page } from '../ui/page'
 import { ResultView } from '../ui/result'
 import { Spinner } from '../ui/spinner'
 
+function ReleaseLoginShell() {
+  useLayoutEffect(releaseLoginShell, [])
+  return null
+}
+
 export function guardPage(page: PageKey, Content: ComponentType) {
-  return function GuardedPage() {
+  function GuardedPage() {
     const { allowed, forbidden, error, retry, title } = useRouteGuard(page)
-    if (allowed) return <Content />
+    const failed = forbidden || Boolean(error && error.code !== 'unauthenticated')
+    useLayoutEffect(() => {
+      if (failed) releaseLoginShell()
+    }, [failed])
+    if (allowed)
+      return (
+        <>
+          <Content />
+          {page === 'login' && <ReleaseLoginShell />}
+        </>
+      )
     return (
       <Page title={title}>
         {forbidden || error?.code === 'forbidden' ? (
@@ -23,6 +40,13 @@ export function guardPage(page: PageKey, Content: ComponentType) {
           <Spinner />
         )}
       </Page>
+    )
+  }
+  return function SafePage() {
+    return (
+      <ErrorBoundary>
+        <GuardedPage />
+      </ErrorBoundary>
     )
   }
 }

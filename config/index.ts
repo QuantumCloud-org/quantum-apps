@@ -19,7 +19,8 @@ import { compression } from 'vite-plugin-compression2'
 import { z } from 'zod'
 import { PAGES } from '../src/config/routes'
 import { startupJsBudget } from './h5-budget.json'
-import { H5_CHUNK_MANIFEST, startupFiles, startupScripts } from './h5-startup.mjs'
+import { escapeHtml, H5_CHUNK_MANIFEST, startupFiles, startupScripts } from './h5-startup.mjs'
+import { h5StaticShell } from './h5-static-shell'
 
 const APP_MODES = ['development', 'test', 'production'] as const
 
@@ -123,9 +124,6 @@ function loadEnv(mode: string): { appEnv: AppEnv; build: BuildEnv } {
   }
   return { appEnv: { mode: mode as AppEnv['mode'], ...parsed.data.appEnv }, build: parsed.data.build }
 }
-
-const escapeHtml = (s: string) =>
-  s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c)
 
 /** H5 模板不支持变量（Taro 只替换 script 占位），用 Vite 钩子写入 <title> */
 const htmlTitle = (title: string): Plugin => ({
@@ -439,6 +437,7 @@ export default defineConfig<'vite'>(async (_merge, { mode }) => {
     // Taro 的 postcss 选项按包名 resolve，解析不到只声明 exports 的 @tailwindcss/postcss，改由 Vite 合并注入。
     { name: 'quantum:tailwind', config: () => ({ css: { postcss: { plugins: [tailwindcss(), taroStyles] } } }) },
     htmlTitle(appEnv.app.name),
+    h5StaticShell(build.publicPath, appEnv.app.name),
     contentSecurityPolicy(appEnv.api.baseUrl),
     h5Chunks(build.publicPath)
   ]

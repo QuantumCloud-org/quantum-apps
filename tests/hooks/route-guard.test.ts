@@ -33,6 +33,7 @@ test('guard restores redirect, distinguishes password completion, renders 403 an
   let state: AuthState = { ...active, phase: 'signedOut', user: null }
   let page: keyof typeof PAGES = 'users'
   let params: Record<string, string> = { tab: 'recent' }
+  let routerError: Error | undefined
   const destinations: string[] = []
   const notices: string[] = []
   const taro = {
@@ -43,7 +44,10 @@ test('guard restores redirect, distinguishes password completion, renders 403 an
       destinations.push(url)
     },
     getCurrentPages: () => [{ route: PAGES[page].path }],
-    useRouter: () => ({ params }),
+    useRouter: () => {
+      if (routerError) throw routerError
+      return { params }
+    },
     showToast: async ({ title }: { title: string }) => {
       notices.push(title)
     }
@@ -52,10 +56,17 @@ test('guard restores redirect, distinguishes password completion, renders 403 an
     store: { subscribe: () => () => undefined, get: () => state },
     restore: async () => err('unauthenticated', '登录')
   }
-  const ports: { taro: typeof taro; auth: typeof auth; decideRoute: typeof decideRoute; navigation?: unknown } = {
+  const ports: {
+    taro: typeof taro
+    auth: typeof auth
+    decideRoute: typeof decideRoute
+    navigation?: unknown
+    createLogger: () => { error: () => void }
+  } = {
     taro,
     auth,
-    decideRoute
+    decideRoute,
+    createLogger: () => ({ error() {} })
   }
   const key = 'quantum-route-guard-test'
   const prefix = `test:${key}:`
@@ -89,6 +100,7 @@ test('guard restores redirect, distinguishes password completion, renders 403 an
   const refs: { current: unknown }[] = []
   let refIndex = 0
   t.mock.method(React, 'useSyncExternalStore', (_subscribe: unknown, get: () => unknown) => get())
+  t.mock.method(React, 'useLayoutEffect', (effect: React.EffectCallback) => effects.push(effect))
   t.mock.method(React, 'useEffect', (effect: React.EffectCallback) => effects.push(effect))
   t.mock.method(React, 'useState', (value: unknown) => [value, () => undefined])
   t.mock.method(React, 'useRef', (value: unknown) => refs[refIndex++] ?? (refs[refIndex - 1] = { current: value }))
@@ -96,6 +108,7 @@ test('guard restores redirect, distinguishes password completion, renders 403 an
   const { navigation } = await import('../../src/platform/navigation')
   ports.navigation = navigation
   const { guardPage } = await import('../../src/components/route-guard')
+  const { ErrorBoundary } = await import('../../src/components/error-boundary')
   const { ResultView } = await import('../../src/components/ui/result')
   const { useRouteGuard } = await import('../../src/hooks/use-route-guard')
 
@@ -104,6 +117,13 @@ test('guard restores redirect, distinguishes password completion, renders 403 an
     const result = view()
     for (const effect of effects.splice(0)) effect()
     return result
+  }
+
+  function open(SafePage: () => React.ReactElement) {
+    const boundary = render(SafePage)
+    assert.equal(boundary.type, ErrorBoundary)
+    const { type: GuardedPage } = boundary.props.children as React.ReactElement
+    return render(GuardedPage as () => React.ReactElement)
   }
 
   const guard = () => render(() => useRouteGuard(page))
@@ -142,10 +162,41 @@ test('guard restores redirect, distinguishes password completion, renders 403 an
   refs.length = 0
   state = { ...active, user: { ...member, permissions: [] } }
   const Content = () => assert.fail('denied business content must not mount')
-  const guarded = render(guardPage(page, Content))
+  const guarded = open(guardPage(page, Content))
   assert.equal(guarded.props.children.type, ResultView)
   assert.equal(guarded.props.children.props.kind, 'forbidden')
   assert.equal(await navigation.to('users'), false)
   assert.deepEqual(destinations, [])
   assert.deepEqual(notices, ['没有权限访问此页面'])
+
+  await t.test('AC3 登录提交才接管，守卫和页面错误位于错误边界内', () => {
+    const handoff = t.mock.fn()
+    const shell = new EventTarget()
+    shell.addEventListener('login-shell-ready', handoff)
+    Object.defineProperty(globalThis, 'document', { configurable: true, value: { getElementById: () => shell } })
+    t.after(() => Reflect.deleteProperty(globalThis, 'document'))
+    page = 'login'
+    refs.length = 0
+    state = { ...active, phase: 'initial', user: null }
+    const pageError = new Error('page render')
+    const LoginContent = () => {
+      throw pageError
+    }
+    const safe = guardPage(page, LoginContent)
+    open(safe)
+    assert.equal(handoff.mock.callCount(), 0)
+
+    routerError = new Error('guard hook')
+    assert.throws(() => open(safe), routerError)
+    routerError = undefined
+    effects.length = 0
+    state = { ...active, phase: 'signedOut', user: null }
+    const view = open(safe)
+    const [content, release] = view.props.children as React.ReactElement[]
+    assert.equal(content.type, LoginContent)
+    assert.throws(() => (content.type as () => never)(), pageError)
+    assert.equal(handoff.mock.callCount(), 0)
+    render(release.type as () => null)
+    assert.equal(handoff.mock.callCount(), 1)
+  })
 })

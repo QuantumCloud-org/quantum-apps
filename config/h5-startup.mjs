@@ -42,3 +42,6 @@ export function startupScripts(html, publicPath) {
   }
   return { entries, preloads, other, invalid }
 }
+
+export const escapeHtml = (s) =>
+  s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c)
