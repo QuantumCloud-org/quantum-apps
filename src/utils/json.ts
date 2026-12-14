@@ -1,5 +1,12 @@
-import type { z } from 'zod'
 import { err, ok, type Result } from './result'
+
+export interface Schema<T> {
+  safeParse(value: unknown): { success: true; data: T } | { success: false }
+}
+
+export function isJsonObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
 
 /** 解析 JSON 文本；失败返回 invalid_response，不抛异常 */
 export function parseJson(text: string): Result<unknown> {
@@ -11,10 +18,10 @@ export function parseJson(text: string): Result<unknown> {
 }
 
 /**
- * 用 zod schema 校验外部数据（信任边界）。
+ * 用 schema 校验外部数据（信任边界）。
  * 后端约定：Long 以字符串返回、时间为 "YYYY-MM-DD HH:mm:ss" 字符串、null 字段省略——schema 按此书写。
  */
-export function decode<S extends z.ZodType>(schema: S, value: unknown): Result<z.infer<S>> {
+export function decode<T>(schema: Schema<T>, value: unknown): Result<T> {
   const parsed = schema.safeParse(value)
   if (parsed.success) return ok(parsed.data)
   return err('invalid_response', '数据格式异常，请稍后重试')

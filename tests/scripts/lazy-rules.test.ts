@@ -43,16 +43,34 @@ test('a component barrel cannot re-export entire component directories', () => {
 
 test('H5 build rejects fonts and non-entry pages in the static entry graph', async () => {
   const { h5StartupViolations } = await import('../../config/index')
+  const emptyPackages = { pluginPackages: [], deferredPackages: [] }
   const chunks = {
-    'app.js': { imports: ['vendor.js'], pages: [] },
-    'vendor.js': { imports: [], pages: ['pages/login/index'] },
-    'home.js': { imports: [], pages: ['pages/home/index'] }
+    'app.js': { ...emptyPackages, imports: ['vendor.js'], pages: [] },
+    'vendor.js': { ...emptyPackages, imports: [], pages: ['pages/users/index'] },
+    'home.js': { ...emptyPackages, imports: [], pages: ['pages/home/index'] }
   }
   assert.deepEqual(h5StartupViolations(['app.js', 'home.js'], chunks, ['home.css']), [
-    'vendor.js: 首屏包含非入口页面 pages/login/index'
+    'vendor.js: 首屏包含非入口页面 pages/users/index'
   ])
   assert.deepEqual(h5StartupViolations(['home.js'], chunks, ['assets/app.woff2']), [
     'assets/app.woff2: H5 产物禁止 Web 字体'
   ])
   assert.deepEqual(h5StartupViolations(['home.js'], chunks, ['home.css']), [])
+})
+
+test('AC1 H5 rejects zod and Capacitor plugins in transitive startup chunks', async () => {
+  const { h5StartupViolations } = await import('../../config/index')
+  const chunks = {
+    'app.js': { imports: ['vendor.js'], pages: [], pluginPackages: [], deferredPackages: [] },
+    'vendor.js': {
+      imports: [],
+      pages: [],
+      pluginPackages: ['@capacitor/camera'],
+      deferredPackages: ['zod']
+    }
+  }
+  assert.deepEqual(h5StartupViolations(['app.js'], chunks, []), [
+    'vendor.js: 首屏包含 Capacitor 插件：@capacitor/camera',
+    'vendor.js: 首屏包含按需依赖：zod'
+  ])
 })

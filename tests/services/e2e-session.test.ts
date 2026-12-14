@@ -49,6 +49,7 @@ function setup({ mode = 'test', pin = pinnedServerKey, tamper = '' } = {}) {
     }
   }
   const session = createE2eSession({
+    loadSchemas: () => import('@/services/e2e-schemas'),
     client: createHttpClient({ transport, newTraceId: () => 'test-trace' }),
     mode,
     pinnedServerKey: pin,

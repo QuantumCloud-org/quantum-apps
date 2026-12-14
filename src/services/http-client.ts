@@ -1,5 +1,4 @@
-import { z } from 'zod'
-import { decode, parseJson, stringifyJson } from '@/utils/json'
+import { decode, isJsonObject, parseJson, stringifyJson, type Schema } from '@/utils/json'
 import { err, type AppErrorCode, type Result } from '@/utils/result'
 import { appendQuery, type QueryInput } from '@/utils/url'
 import type { HttpMethod, HttpPort, HttpRequest, HttpResponse } from './ports'
@@ -12,16 +11,17 @@ const SUCCESS_CODE = 200
 const RETRYABLE: readonly AppErrorCode[] = ['network', 'timeout']
 
 /** 后端 Result 带 @JsonInclude(NON_NULL)：失败或无返回值时 data / message 会被省略 */
-const envelopeSchema = z.object({
-  code: z.number().int(),
-  message: z.string().optional(),
-  data: z.unknown().optional()
-})
+function readEnvelope(value: unknown) {
+  if (!isJsonObject(value)) return
+  const { code, message, data } = value
+  if (typeof code !== 'number' || !Number.isSafeInteger(code)) return
+  if (message !== undefined && typeof message !== 'string') return
+  return { code, message, data }
+}
 
 export function responseBusinessCode(res: HttpResponse): number | undefined {
   const json = parseJson(res.body)
-  const envelope = json.ok ? envelopeSchema.safeParse(json.value) : undefined
-  return envelope?.success ? envelope.data.code : undefined
+  return json.ok ? readEnvelope(json.value)?.code : undefined
 }
 
 const CODE_BY_BIZ: Readonly<Record<number, AppErrorCode>> = {
@@ -56,23 +56,23 @@ function failure<T>(bizCode: number, message?: string): Result<T> {
 
 const is2xx = (status: number) => status >= 200 && status < 300
 
-function interpret<S extends z.ZodType>(res: HttpResponse, schema: S, envelope: boolean): Result<z.infer<S>> {
+function interpret<T>(res: HttpResponse, schema: Schema<T>, envelope: boolean): Result<T> {
   const json = parseJson(res.body)
   if (!json.ok)
     return is2xx(res.status) ? err('invalid_response', DEFAULT_MESSAGES.invalid_response) : failure(res.status)
   if (!envelope) return is2xx(res.status) ? decode(schema, json.value) : failure(res.status)
-  const env = envelopeSchema.safeParse(json.value)
-  if (!env.success) {
+  const env = readEnvelope(json.value)
+  if (!env) {
     return is2xx(res.status) ? err('invalid_response', DEFAULT_MESSAGES.invalid_response) : failure(res.status)
   }
-  if (env.data.code !== SUCCESS_CODE) return failure(env.data.code, env.data.message)
-  return is2xx(res.status) ? decode(schema, env.data.data) : failure(res.status, env.data.message)
+  if (env.code !== SUCCESS_CODE) return failure(env.code, env.message)
+  return is2xx(res.status) ? decode(schema, env.data) : failure(res.status, env.message)
 }
 
-export interface RequestOptions<S extends z.ZodType> {
+export interface RequestOptions<T> {
   method: HttpMethod
   path: string
-  schema: S
+  schema: Schema<T>
   query?: QueryInput
   body?: unknown
   headers?: Readonly<Record<string, string>>
@@ -87,7 +87,7 @@ export interface HttpClientDeps {
 }
 
 export interface HttpClient {
-  request<S extends z.ZodType>(opts: RequestOptions<S>): Promise<Result<z.infer<S>>>
+  request<T>(opts: RequestOptions<T>): Promise<Result<T>>
 }
 
 export function createHttpClient({ transport, newTraceId, middlewares = [] }: HttpClientDeps): HttpClient {

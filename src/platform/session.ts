@@ -4,18 +4,20 @@ import { createDeviceId, withDeviceId } from '@/services/device-id'
 import { createE2eSession } from '@/services/e2e-session'
 import { createE2eMiddleware } from '@/services/e2e-transport'
 import { createHttpClient } from '@/services/http-client'
-import { createTaroHttp } from './http'
+import { createHttp } from './http.h5'
 import { newUuid } from './random'
 import { keyValueStore } from './storage'
 import { webCrypto } from './web-crypto'
 
-const httpTransport = createTaroHttp(appEnv.api.baseUrl, appEnv.api.timeoutMs)
+const httpTransport = createHttp(appEnv.api.baseUrl, appEnv.api.timeoutMs)
 
 const clientOptions = { transport: httpTransport, newTraceId: newUuid }
 const deviceId = createDeviceId(keyValueStore, newUuid)
 const deviceHeader = withDeviceId(deviceId)
 const bare = createHttpClient({ ...clientOptions, middlewares: [deviceHeader] })
+const loadSchemas = () => import('@/services/e2e-schemas')
 const session = createE2eSession({
+  loadSchemas,
   client: bare,
   mode: appEnv.mode,
   pinnedServerKey: appEnv.api.e2eServerKeySpki,
@@ -23,10 +25,11 @@ const session = createE2eSession({
   crypto: webCrypto,
   now: Date.now
 })
-const e2e = createE2eMiddleware({ session, crypto: webCrypto, now: Date.now })
+const e2e = createE2eMiddleware({ loadSchemas, session, crypto: webCrypto, now: Date.now })
 const wire = createHttpClient({ ...clientOptions, middlewares: [deviceHeader, e2e] })
 
 export const auth = createAuth({
+  loadSchemas: () => import('@/services/auth-schemas'),
   client: () => http,
   wire,
   deviceId,

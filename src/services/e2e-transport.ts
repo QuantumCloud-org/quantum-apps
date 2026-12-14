@@ -1,9 +1,9 @@
-import { z } from 'zod'
 import { fromBase64, toBase64 } from '@/utils/encoding'
 import { decode, parseJson, stringifyJson } from '@/utils/json'
 import { err, ok, type Result } from '@/utils/result'
 import { DEVICE_HEADER } from './device-id'
-import { E2E_VERSION, invalidCryptoResponse, IV_BYTES, NONCE_BYTES, requestAad, responseAad } from './e2e-primitives'
+import { invalidCryptoResponse, IV_BYTES, NONCE_BYTES, requestAad, responseAad } from './e2e-primitives'
+import type * as E2eSchemas from './e2e-schemas'
 import type { E2eSession, E2eSessionKey } from './e2e-session'
 import { responseBusinessCode, type Middleware, type Next } from './http-client'
 import type { Clock, CryptoPort, HttpRequest, HttpResponse } from './ports'
@@ -18,13 +18,8 @@ const CRYPTO_ERRORS = new Map([
   [413, '请求内容过大']
 ])
 
-const encryptedResponseSchema = z.object({
-  v: z.literal(E2E_VERSION),
-  iv: z.string().length(16),
-  ct: z.string().min(24)
-})
-
 interface E2eTransportOptions {
+  loadSchemas: () => Promise<typeof E2eSchemas>
   session: E2eSession
   crypto: CryptoPort
   now: Clock
@@ -74,10 +69,11 @@ async function openResponse(
   res: HttpResponse,
   current: E2eSessionKey,
   nonce: string,
-  crypto: CryptoPort
+  { crypto, loadSchemas }: E2eTransportOptions
 ): Promise<Result<HttpResponse>> {
   const json = parseJson(res.body)
   if (!json.ok) return invalidCryptoResponse()
+  const { encryptedResponseSchema } = await loadSchemas()
   const envelope = decode(encryptedResponseSchema, json.value)
   if (!envelope.ok) return invalidCryptoResponse()
   const iv = fromBase64(envelope.value.iv)
@@ -104,7 +100,7 @@ export function createE2eMiddleware(options: E2eTransportOptions): Middleware {
 
     const res = result.value
     if (res.headers['x-e2e'] === '1')
-      return openResponse(res, current.value, sealed.value.nonce, options.crypto).catch(invalidCryptoResponse)
+      return openResponse(res, current.value, sealed.value.nonce, options).catch(invalidCryptoResponse)
     const code = rejectionCode(res)
     if (code === KEY_EXPIRED) {
       options.session.invalidate(current.value)

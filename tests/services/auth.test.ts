@@ -46,6 +46,7 @@ function setup(reply: (req: HttpRequest) => ReturnType<HttpPort['send']>, kvData
     middlewares: [async (req, next) => next({ ...req, headers: { ...req.headers, [DEVICE_HEADER]: await deviceId() } })]
   })
   const auth = createAuth({
+    loadSchemas: () => import('@/services/auth-schemas'),
     client: () => client,
     wire,
     deviceId,

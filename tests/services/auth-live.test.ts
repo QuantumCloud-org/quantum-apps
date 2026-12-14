@@ -90,6 +90,7 @@ test(
     const options = { transport: live.transport, newTraceId: randomUUID }
     const bare = createHttpClient({ ...options, middlewares: [deviceHeader] })
     const session = createE2eSession({
+      loadSchemas: () => import('@/services/e2e-schemas'),
       client: bare,
       mode: 'test',
       pinnedServerKey: null,
@@ -97,10 +98,16 @@ test(
       now: Date.now,
       crypto: webCrypto
     })
-    const e2e = createE2eMiddleware({ session, now: Date.now, crypto: webCrypto })
+    const e2e = createE2eMiddleware({
+      loadSchemas: () => import('@/services/e2e-schemas'),
+      session,
+      now: Date.now,
+      crypto: webCrypto
+    })
     const wire = createHttpClient({ ...options, middlewares: [deviceHeader, e2e] })
     const storage = new Map<string, string>()
     const auth = createAuth({
+      loadSchemas: () => import('@/services/auth-schemas'),
       client: () => client,
       wire,
       deviceId,

@@ -26,6 +26,7 @@ const APP_MODES = ['development', 'test', 'production'] as const
 const COMPRESS_THRESHOLD_BYTES = 1024
 const CSS_MODULES = { enable: true, config: { namingPattern: 'module', generateScopedName: '[local]-[hash:base64:5]' } }
 const STARTUP_CSS_BUDGET = 8_834
+const STARTUP_EXCLUDED_PACKAGES = new Set(['zod', 'whatwg-fetch', 'abortcontroller-polyfill', 'jsonp-retry'])
 
 const PROJECT_NAME: string = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../package.json'), 'utf8')).name
 
@@ -252,7 +253,12 @@ function capacitorPackages() {
   return owners
 }
 
-type StartupChunk = { imports: readonly string[]; pages: readonly string[] }
+type StartupChunk = {
+  imports: readonly string[]
+  pages: readonly string[]
+  pluginPackages: readonly string[]
+  deferredPackages: readonly string[]
+}
 
 function startupFiles(entries: readonly string[], chunks: Record<string, StartupChunk>) {
   const files = new Set(entries)
@@ -269,6 +275,9 @@ export function h5StartupViolations(
 ): string[] {
   const failures: string[] = []
   for (const file of startupFiles(entries, chunks)) {
+    const { pluginPackages, deferredPackages } = chunks[file]
+    if (pluginPackages.length) failures.push(`${file}: 首屏包含 Capacitor 插件：${pluginPackages.join(', ')}`)
+    if (deferredPackages.length) failures.push(`${file}: 首屏包含按需依赖：${deferredPackages.join(', ')}`)
     for (const page of chunks[file].pages) {
       if (page !== PAGES.home.path) failures.push(`${file}: 首屏包含非入口页面 ${page}`)
     }
@@ -365,13 +374,15 @@ function capacitorChunks(): Plugin {
           const modules = Object.entries(chunk.modules)
             .filter(([, module]) => module.renderedLength)
             .map(([id]) => id)
-          const pluginPackages = new Set(modules.flatMap((id) => owners.get(packageName(id) ?? '') ?? []))
+          const packages = new Set(modules.map((id) => packageName(id) ?? ''))
+          const pluginPackages = new Set([...packages].flatMap((name) => owners.get(name) ?? []))
           const pages = new Set(modules.flatMap((id) => pageModule(id) ?? []))
           return [
             chunk.fileName,
             {
               imports: chunk.imports.filter((id) => id in bundle),
               pluginPackages: [...pluginPackages],
+              deferredPackages: [...packages].filter((name) => STARTUP_EXCLUDED_PACKAGES.has(name)),
               pages: [...pages]
             }
           ]

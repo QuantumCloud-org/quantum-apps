@@ -36,7 +36,12 @@ function setup(send: HttpPort['send']) {
       if (current === stale) current = undefined
     }
   }
-  const middleware = createE2eMiddleware({ session, now, crypto: webCrypto })
+  const middleware = createE2eMiddleware({
+    loadSchemas: () => import('@/services/e2e-schemas'),
+    session,
+    now,
+    crypto: webCrypto
+  })
   const client = createHttpClient({ transport: { send }, newTraceId: () => 'test-trace', middlewares: [middleware] })
   return { client, keys }
 }

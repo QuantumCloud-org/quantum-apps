@@ -1,8 +1,7 @@
-import type { z } from 'zod'
-import { decode, parseJson, stringifyJson } from '@/utils/json'
+import { decode, parseJson, stringifyJson, type Schema } from '@/utils/json'
 import type { KeyValueStore } from './ports'
 
-/** 一个类型化的持久化项：JSON 序列化 + zod 校验 */
+/** 一个类型化的持久化项：JSON 序列化 + schema 校验 */
 export interface PersistedItem<T> {
   /** 读取；不存在、JSON 损坏或结构不符时返回 null（后两种会顺带删除该项，避免反复读到坏数据） */
   read(): Promise<T | null>
@@ -10,7 +9,7 @@ export interface PersistedItem<T> {
   clear(): Promise<void>
 }
 
-export function persisted<S extends z.ZodType>(kv: KeyValueStore, key: string, schema: S): PersistedItem<z.infer<S>> {
+export function persisted<T>(kv: KeyValueStore, key: string, schema: Schema<T>): PersistedItem<T> {
   return {
     async read() {
       const raw = await kv.get(key)
